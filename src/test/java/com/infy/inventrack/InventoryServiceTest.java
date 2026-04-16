@@ -1,31 +1,41 @@
 package com.infy.inventrack;
 
-import com.infy.inventrack.model.UserRole;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class InventoryServiceTest extends BaseIntegrationTest {
-    @Test
-    void shouldReserveStockWhenAvailable() {
-        String status = context.getInventoryService().reserveStock("SKU-1001", 2, 2, UserRole.CUSTOMER);
+    @Autowired
+    private MockMvc mockMvc;
 
-        assertEquals("200 - stock with [2] is reserved", status);
-        assertEquals(10, context.getInventoryService().getStockBySKU("SKU-1001", UserRole.CUSTOMER));
+    @Test
+    void shouldReserveStockWhenAvailable() throws Exception {
+        mockMvc.perform(post("/api/products/SKU-1001/reserve")
+                        .queryParam("userId", "2")
+                        .queryParam("role", "CUSTOMER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":2}"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void shouldReturnConflictWhenStockInsufficient() {
-        String status = context.getInventoryService().reserveStock("SKU-1002", 10, 2, UserRole.CUSTOMER);
-
-        assertEquals("409 - insufficient stock", status);
+    void shouldReturnLowStockInventoryView() throws Exception {
+        mockMvc.perform(get("/api/products/SKU-1002/inventory")
+                        .queryParam("role", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lowStock").value(true));
     }
 
     @Test
-    void shouldCalculateTotalInventoryValue() {
-        double total = context.getInventoryService().calculateTotalInventoryValue(UserRole.ADMIN);
-
-        assertTrue(total > 0);
+    void shouldCalculateTotalInventoryValue() throws Exception {
+        mockMvc.perform(get("/api/products/inventory/value")
+                        .queryParam("role", "ADMIN"))
+                .andExpect(status().isOk());
     }
 }

@@ -1,62 +1,42 @@
 package com.infy.inventrack.service;
 
-import com.infy.inventrack.dao.UserDao;
+import com.infy.inventrack.constants.InfyInvenTrackConstants;
+import com.infy.inventrack.dto.UserRegistrationRequest;
+import com.infy.inventrack.dto.UserResponse;
+import com.infy.inventrack.entity.User;
 import com.infy.inventrack.exception.DuplicateResourceException;
-import com.infy.inventrack.exception.ValidationException;
-import com.infy.inventrack.model.User;
+import com.infy.inventrack.mapper.InventoryMapper;
+import com.infy.inventrack.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.regex.Pattern;
-
+@Service
 public class UserService {
-    private static final Pattern LOWERCASE = Pattern.compile(".*[a-z].*");
-    private static final Pattern UPPERCASE = Pattern.compile(".*[A-Z].*");
-    private static final Pattern DIGIT = Pattern.compile(".*\\d.*");
-    private static final Pattern SPECIAL = Pattern.compile(".*[^A-Za-z0-9].*");
-
-    private final UserDao userDao;
+    private final UserRepository userRepository;
     private final AuditService auditService;
 
-    public UserService(UserDao userDao, AuditService auditService) {
-        this.userDao = userDao;
+    public UserService(UserRepository userRepository, AuditService auditService) {
+        this.userRepository = userRepository;
         this.auditService = auditService;
     }
 
-    public User registerUser(User user) {
-        validateUser(user);
-        if (userDao.existsByUserName(user.getUserName())) {
-            throw new DuplicateResourceException("Username already exists");
+    @Transactional
+    public UserResponse registerUser(UserRegistrationRequest request) {
+        if (userRepository.existsByUserNameIgnoreCase(request.getUserName())) {
+            throw new DuplicateResourceException(InfyInvenTrackConstants.DUPLICATE_USERNAME.value());
         }
-        User savedUser = userDao.save(user);
-        auditService.log("CREATE", "USER", user.getUserName(), savedUser.getUserId(), "User registered");
-        return savedUser;
-    }
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
+            throw new DuplicateResourceException("Email already exists");
+        }
 
-    public String registerUserStatus(User user) {
-        return ResponseHandler.asStatus(() -> {
-            User savedUser = registerUser(user);
-            return "201 - User registered: " + savedUser.toString();
-        });
-    }
+        User user = new User();
+        user.setUserName(request.getUserName());
+        user.setEmail(request.getEmail());
+        user.setPassword(request.getPassword());
+        user.setRole(request.getRole());
 
-    private void validateUser(User user) {
-        if (user == null) {
-            throw new ValidationException("User is required");
-        }
-        if (user.getUserName() == null || user.getUserName().trim().length() < 3) {
-            throw new ValidationException("Username must be at least 3 characters");
-        }
-        String password = user.getPassword();
-        if (password == null || password.length() < 8) {
-            throw new ValidationException("Password must be at least 8 characters");
-        }
-        if (!LOWERCASE.matcher(password).matches()
-                || !UPPERCASE.matcher(password).matches()
-                || !DIGIT.matcher(password).matches()
-                || !SPECIAL.matcher(password).matches()) {
-            throw new ValidationException("Password must contain lowercase, uppercase, digit, and special character");
-        }
-        if (user.getRole() == null) {
-            throw new ValidationException("User role is required");
-        }
+        User saved = userRepository.save(user);
+        auditService.log("CREATE", "USER", saved.getUserName(), saved.getUserId(), "User registered");
+        return InventoryMapper.toUserResponse(saved);
     }
 }

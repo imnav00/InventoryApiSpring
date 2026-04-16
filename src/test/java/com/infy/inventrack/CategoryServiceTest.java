@@ -1,23 +1,31 @@
 package com.infy.inventrack;
 
-import com.infy.inventrack.model.Category;
-import com.infy.inventrack.model.UserRole;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CategoryServiceTest extends BaseIntegrationTest {
-    @Test
-    void shouldCreateCategory() {
-        String status = context.getCategoryService().manageCategory(new Category("Gaming"), "create", UserRole.ADMIN);
+    @Autowired
+    private MockMvc mockMvc;
 
-        assertEquals("201 - Category created", status);
+    @Test
+    void shouldCreateCategory() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .queryParam("role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Gaming\"}"))
+                .andExpect(status().isCreated());
     }
 
     @Test
-    void shouldPreventDeleteWhenCategoryInUse() {
-        String status = context.getCategoryService().manageCategory(new Category("Electronics"), "delete", UserRole.ADMIN);
-
-        assertEquals("400 - Category is in use", status);
+    void shouldPreventDeleteWhenCategoryInUse() throws Exception {
+        mockMvc.perform(delete("/api/categories/1")
+                        .queryParam("role", "ADMIN"))
+                .andExpect(status().isConflict());
     }
 }

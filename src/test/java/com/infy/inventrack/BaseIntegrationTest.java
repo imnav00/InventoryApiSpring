@@ -1,13 +1,11 @@
 package com.infy.inventrack;
 
-import org.junit.jupiter.api.BeforeEach;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
 public abstract class BaseIntegrationTest {
-    protected InfyInvenTrackContext context;
-
-    @BeforeEach
-    void setUpContext() {
-        context = new InfyInvenTrackContext("jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
-        context.initialize(true);
-    }
 }

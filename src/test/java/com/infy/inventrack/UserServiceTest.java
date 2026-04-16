@@ -1,27 +1,50 @@
 package com.infy.inventrack;
 
-import com.infy.inventrack.model.User;
-import com.infy.inventrack.model.UserRole;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class UserServiceTest extends BaseIntegrationTest {
+    @Autowired
+    private MockMvc mockMvc;
+
     @Test
-    void shouldRegisterUserWithStrongPassword() {
-        User user = new User("newCustomer", "Strong@123", UserRole.CUSTOMER);
+    void shouldRegisterUserWithStrongPassword() throws Exception {
+        String payload = """
+                {
+                  "userName": "newCustomer",
+                  "email": "newcustomer@example.com",
+                  "password": "Strong@123",
+                  "role": "CUSTOMER"
+                }
+                """;
 
-        String status = context.getUserService().registerUserStatus(user);
-
-        assertEquals(true, status.startsWith("201 - User registered: User{"));
+        mockMvc.perform(post("/api/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.userName").value("newCustomer"));
     }
 
     @Test
-    void shouldRejectWeakPassword() {
-        User user = new User("newCustomer2", "weakpass", UserRole.CUSTOMER);
+    void shouldRejectWeakPassword() throws Exception {
+        String payload = """
+                {
+                  "userName": "newCustomer2",
+                  "email": "weak@example.com",
+                  "password": "weakpass",
+                  "role": "CUSTOMER"
+                }
+                """;
 
-        String status = context.getUserService().registerUserStatus(user);
-
-        assertEquals("400 - Password must contain lowercase, uppercase, digit, and special character", status);
+        mockMvc.perform(post("/api/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isBadRequest());
     }
 }
